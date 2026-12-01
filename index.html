@@ -158,18 +158,20 @@ async function loadNames(){
 }
 async function fillStages(){
   const v=$('#ufh').value;
-  if(!v){$('#ufs').innerHTML='<p class="note">اختر الدار أولاً لتظهر الاشتراطات.</p>';return}
-  $('#ufs').innerHTML='<p class="note">جارٍ التحميل…</p>';
-  const {data}=await sb.rpc('cd_house_state',{hid:v});
-  const r=(data&&data[0])||{stages:[0,0,0,0]};const s=r.stages||[0,0,0,0];
+  const draw=(s,note)=>{$('#ufs').innerHTML=`<h3>اشتراطات الدفاع المدني</h3><div class="stg">${ST.map((n,i)=>`<b>${n}</b><select name="s${i}" aria-label="${n}">${SL.map((t,j)=>`<option value="${j}"${s[i]==j?' selected':''}>${t}</option>`).join('')}</select>`).join('')}</div>${note?`<p class="note">${note}</p>`:''}`};
+  if(!v){draw([0,0,0,0],'اختر الدار من فوق، وتنعرض حالتها الحالية هنا.');return}
+  draw([0,0,0,0],'جارٍ تحميل الحالة الحالية للدار…');
+  const {data,error}=await sb.rpc('cd_house_state',{hid:v});
   if($('#ufh').value!=v)return;
-  $('#ufs').innerHTML=`<h3>حالة الاشتراطات</h3><div class="stg">${ST.map((n,i)=>`<b>${n}</b><select name="s${i}" aria-label="${n}">${SL.map((t,j)=>`<option value="${j}"${s[i]==j?' selected':''}>${t}</option>`).join('')}</select>`).join('')}</div>${r.updated_at?`<p class="note">آخر تحديث لهذه الدار: ${esc(d10(r.updated_at))}</p>`:''}`;
+  if(error){draw([0,0,0,0],'تعذّر تحميل الحالة الحالية، حدّد الحالة يدوياً.');return}
+  const r=(data&&data[0])||{};
+  draw(r.stages||[0,0,0,0],r.updated_at?'آخر تحديث لهذه الدار: '+esc(d10(r.updated_at)):'هذي أول مرة تتحدّث فيها هذه الدار.');
 }
 $('#ufh').onchange=()=>{try{localStorage.setItem('cd-house',$('#ufh').value)}catch(e){}fillStages()};
 try{$('#whoIn').value=localStorage.getItem('cd-who')||''}catch(e){}
 $('#uf').onsubmit=async e=>{
   e.preventDefault();const f=new FormData(e.target),b=$('#ufb');$('#ufe').textContent='';
-  if(!f.get('s0')){$('#ufe').textContent='اختر الدار أولاً.';return}
+  if(!f.get('fid')){$('#ufe').textContent='اختر الدار أولاً.';return}
   b.disabled=true;b.textContent='جارٍ الإرسال…';
   try{localStorage.setItem('cd-who',f.get('who').trim())}catch(er){}
   const {error}=await sb.rpc('cd_submit',{hid:f.get('fid'),st:ST.map((_,i)=>+f.get('s'+i)),who:f.get('who'),p_done:f.get('done'),p_issue:f.get('issue'),p_next:f.get('next')});
@@ -279,7 +281,7 @@ async function checkAuth(){
 }
 $('#loginBtn').onclick=async()=>{const {data:{session}}=await sb.auth.getSession();if(session){await sb.auth.signOut();checkAuth()}else loginPanel()};
 setInterval(()=>{if(admin&&!$('#ov').classList.contains('on'))loadAdmin()},60000);
-loadNames();checkAuth();
+fillStages();loadNames();checkAuth();
 }
 </script>
 </body>
